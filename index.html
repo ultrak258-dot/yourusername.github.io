@@ -1,0 +1,190 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ULTRA HACKS - Posts</title>
+  <style>
+    /* Basic reset */
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Arial;background:linear-gradient(135deg,#0b0c10,#111217);color:#fff;min-height:100vh;overflow-x:hidden}
+    /* Animated gradient background */
+    .bg-anim{
+      position:fixed;inset:0;z-index:-2;background:linear-gradient(120deg,#ff4d4d,#ff9900,#00eaff,#4b3bff);background-size:300% 300%;animation:shift 12s ease infinite;opacity:0.12;
+    }
+    @keyframes shift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+    /* ULTRA HACKS watermark */
+    .watermark{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%)rotate(-6deg);font-size:140px;font-weight:900;color:rgba(255,255,255,0.03);z-index:-1;pointer-events:none;letter-spacing:8px;text-shadow:0 0 80px rgba(0,255,200,0.02)}
+    header{position:fixed;left:0;top:0;width:100%;background:rgba(0,0,0,0.6);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:space-between;padding:12px 20px;z-index:1000;border-bottom:1px solid rgba(0,255,200,0.06)}
+    .brand{display:flex;align-items:center;gap:12px}
+    .brand h1{margin:0;font-size:20px;color:#00eaff;text-shadow:0 0 10px rgba(0,234,255,0.2)}
+    nav a{color:#fff;margin:0 10px;text-decoration:none;font-weight:600;padding:6px 10px;border-radius:6px;transition:all .18s}
+    nav a:hover{background:rgba(0,234,255,0.06);color:#00eaff}
+    .controls{display:flex;gap:10px;align-items:center}
+    .search{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);color:#fff}
+    .toggle{cursor:pointer;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04)}
+    main{padding-top:84px}
+    .hero{height:40vh;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+    .hero h2{font-size:48px;color:#00eaff;margin:0 0 10px;text-shadow:0 0 10px rgba(0,234,255,0.12)}
+    .hero p{max-width:800px;color:#dfefff66}
+    .container{max-width:1100px;margin:30px auto;padding:0 16px}
+    .filters{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:18px}
+    .chip{padding:8px 14px;border-radius:999px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+    .chip.active{background:linear-gradient(90deg,#00eaff,#4b3bff);color:#071523;box-shadow:0 4px 18px rgba(75,59,255,0.14)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 6px 24px rgba(2,6,23,0.6)}
+    .media{width:100%;height:180px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+    .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+    .desc{color:#cfefffcc;margin-top:8px;font-size:14px;min-height:46px}
+    .buy{display:inline-block;margin-top:10px;padding:10px 14px;border-radius:8px;background:linear-gradient(90deg,#ff4d4d,#ff9900);color:#fff;text-decoration:none;font-weight:700}
+    footer{margin-top:40px;padding:40px 0;text-align:center;color:#bcdfff44}
+    @media (max-width:600px){.hero h2{font-size:28px}.watermark{font-size:80px}}
+  </style>
+</head>
+<body>
+  <div class="bg-anim"></div>
+  <div class="watermark">ULTRA HACKS</div>
+
+  <header>
+    <div class="brand">
+      <h1>ULTRA HACKS</h1>
+      <nav>
+        <a href="#hack">BGMI Hack</a>
+        <a href="#config">BGMI Config</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </div>
+    <div class="controls">
+      <input id="search" class="search" placeholder="Search posts..." />
+      <div id="darkToggle" class="toggle">Dark</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h2>ULTRA HACKS</h2>
+      <p>Auto-updating posts from Telegram. Use the bot to post into categories — posts will appear here automatically (image/video/description + buy link).</p>
+    </section>
+
+    <div class="container">
+      <div class="filters" id="filters"></div>
+      <div class="grid" id="postsGrid"></div>
+      <footer>
+        © <span id="year"></span> ULTRA HACKS — Demo system. Use for legal content only.
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    const API = "/api/posts";
+    const defaultCategories = ["BGMI Hack","BGMI Config","Contact"];
+    let allPosts = [];
+    let activeCategory = "";
+    const postsGrid = document.getElementById("postsGrid");
+    const filtersEl = document.getElementById("filters");
+    const searchEl = document.getElementById("search");
+
+    document.getElementById("year").innerText = new Date().getFullYear();
+
+    async function fetchPosts(){
+      try{
+        const res = await fetch(API);
+        allPosts = await res.json();
+        renderFilters();
+        renderPosts();
+      }catch(e){
+        postsGrid.innerHTML = "<p style='color:#f88'>Error loading posts</p>";
+      }
+    }
+
+    function uniqueCategories(){
+      const set = new Set(defaultCategories);
+      allPosts.forEach(p => { if(p.category) set.add(p.category); });
+      return Array.from(set);
+    }
+
+    function renderFilters(){
+      const cats = uniqueCategories();
+      filtersEl.innerHTML = "";
+      const allChip = document.createElement("div");
+      allChip.className = "chip " + (activeCategory=="" ? "active":"");
+      allChip.innerText = "All";
+      allChip.onclick = ()=>{ activeCategory=""; renderFilters(); renderPosts(); };
+      filtersEl.appendChild(allChip);
+
+      cats.forEach(c=>{
+        const d = document.createElement("div");
+        d.className = "chip " + (activeCategory==c?"active":"");
+        d.innerText = c;
+        d.onclick = ()=>{ activeCategory = (activeCategory==c?"":c); renderFilters(); renderPosts(); window.location.hash = (c.toLowerCase().includes("hack") ? "#hack" : (c.toLowerCase().includes("config")?"#config":"#contact")); }
+        filtersEl.appendChild(d);
+      });
+    }
+
+    function renderPosts(){
+      const q = searchEl.value.trim().toLowerCase();
+      postsGrid.innerHTML = "";
+      const posts = allPosts.filter(p => {
+        if(activeCategory && p.category !== activeCategory) return false;
+        if(q){
+          return (p.description || "").toLowerCase().includes(q) || (p.category||"").toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      if(posts.length===0){
+        postsGrid.innerHTML = "<p style='text-align:center;color:#cfefff88'>No posts yet.</p>";
+        return;
+      }
+
+      posts.forEach(p=>{
+        const card = document.createElement("div");
+        card.className = "card";
+        let mediaHTML = "";
+        if(p.media_path){
+          // internal media: starts with /media/
+          if(p.media_path.startsWith("/media/")){
+            if(p.media_type === "video"){
+              mediaHTML = `<video class="media" controls src="${p.media_path}"></video>`;
+            } else {
+              mediaHTML = `<img class="media" src="${p.media_path}" alt="media">`;
+            }
+          } else {
+            // external URL (image/video)
+            if(p.media_type === "video") mediaHTML = `<video class="media" controls src="${p.media_path}"></video>`;
+            else mediaHTML = `<img class="media" src="${p.media_path}" alt="media">`;
+          }
+        }
+        const buyBtn = p.buy_link ? `<a class="buy" href="${p.buy_link}" target="_blank">Buy</a>` : "";
+        card.innerHTML = `
+          ${mediaHTML}
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${p.category || "General"}</strong>
+            <small style="color:#bfefff88">${new Date(p.created_at).toLocaleString()}</small>
+          </div>
+          <div class="desc">${p.description || ""}</div>
+          ${buyBtn}
+        `;
+        postsGrid.appendChild(card);
+      });
+    }
+
+    // search debounce
+    let sd;
+    searchEl.addEventListener("input", ()=>{
+      clearTimeout(sd);
+      sd = setTimeout(renderPosts, 300);
+    });
+
+    // dark toggle (simple)
+    document.getElementById("darkToggle").addEventListener("click", ()=>{
+      document.body.classList.toggle("light-mode");
+    });
+
+    fetchPosts();
+    // auto-refresh every 10s
+    setInterval(fetchPosts, 10000);
+  </script>
+</body>
+</html>
